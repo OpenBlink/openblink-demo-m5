@@ -18,25 +18,6 @@
  */
 void ble_init(void);
 
-/**
- * @brief Handle for the heart rate measurement characteristic
- *
- * Used for sending notifications to connected clients.
- */
-extern uint16_t hrs_hrm_handle;
-
-/**
- * @brief Flag indicating if notifications are enabled
- *
- * True if a client has enabled notifications, false otherwise.
- */
-extern bool notify_state;
-
-/**
- * @brief Handle for the current BLE connection
- *
- * Stores the connection handle when a client is connected.
- */
-extern uint16_t conn_handle;
+int ble_get_state(void);
 
 #endif

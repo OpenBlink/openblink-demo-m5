@@ -13,24 +13,30 @@
 - 程序重写和调试控制台完全无线。（蓝牙低功耗）
 - 重写时间少于 0.1 秒，且不涉及微处理器重启。（我们称之为"Blink"）
 
-## 如何获取 OpenBlink
+## 构建与烧录
 
-要克隆仓库并初始化子模块，请运行以下命令：
+通过 `idf.py` 或 ESP-IDF VS Code 扩展使用 ESP-IDF 5.5 或更高版本。CI 使用 ESP-IDF 5.5.7。由于未验证两块板卡的 PlatformIO 干净构建，已移除其配置。
 
-```console
-$ git clone https://github.com/OpenBlink/openblink-demo-m5.git
-$ pio run
-$ pio run -e m5stack-stamps3 -t erase -t upload
+`src/idf_component.yml` 中的开发版 Git 覆盖需要 Component Manager **3.1.3**。ESP-IDF 5.5 默认限定为 2.x，请使用单独安装的 SDK。激活环境后，将 `$IDF_PATH/tools/requirements/requirements.core.txt` 中的 `idf-component-manager~=2.2` 替换为 `idf-component-manager==3.1.3`，然后运行：
+
+```sh
+export IDF_PYTHON_CHECK_CONSTRAINTS=no
+python -m pip install idf-component-manager==3.1.3
 ```
 
-> **注意:** platformio.ini 中配置了`m5stack-stamps3`和`m5stack-atom`两种环境，可用于设备操作。上面的示例使用`m5stack-stamps3`，但您可以通过将命令中的`m5stack-stamps3`替换为`m5stack-atom`来使用`m5stack-atom`。
+使用 `rake` 构建 [mruby 4.1.1 发布归档](https://github.com/mruby/mruby/releases/download/4.1.1/mruby-4.1.1.tar.gz)，将其 `bin` 目录加入 `PATH`，并确认 `mrbc --version` 显示 `RITE0400`。构建时会生成内嵌的 Ruby 字节码。
 
-## 已验证的硬件
+```sh
+git clone https://github.com/OpenBlink/openblink-demo-m5.git
+cd openblink-demo-m5
+idf.py set-target esp32s3  # M5 StampS3；M5 ATOM 使用 esp32
+idf.py build
+idf.py -p PORT flash monitor
+```
 
-以下硬件平台已经过 OpenBlink 测试：
+升级或回滚时请勿擦除整片闪存。新下载保存到 NVS 键 `openblink/slot1_v4` 和 `openblink/slot2_v4`。旧键 `openblink/slot2` 只读，仅在新插槽 2 和恢复出厂标记均不存在时读取。遇到 RITE0300、损坏数据或读取错误时，使用出厂程序且保留原数据。`Blink.factory_reset!` 仅清除新键，禁用对旧键的回退，然后重启。`R` 仅重启。NVS 分区不变；15 KiB 是单次传输上限，不代表 NVS 能同时保存两份最大尺寸程序。
 
-- M5 StampS3 (Espressif ESP32-S3FN8)
-- M5 ATOM (Espressif ESP32)
+请仅使用可信的 **RITE0400** 字节码。开发依赖早于 [CVE-2026-86547 修复](https://www.cve.org/CVERecord?id=CVE-2026-86547)，不要让此固件接收不可信的字节码或连接。Registry 发布仍暂缓。
 
 ## 文档
 

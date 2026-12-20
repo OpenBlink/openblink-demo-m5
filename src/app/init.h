@@ -20,7 +20,7 @@ extern "C" {
 /**
  * @brief Initializes the application components
  *
- * Initializes the M5Stack hardware, LED driver, and BLE functionality.
+ * Initializes the M5Stack hardware and LED driver.
  *
  * @return kSuccess always
  */

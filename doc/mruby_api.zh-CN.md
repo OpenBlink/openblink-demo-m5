@@ -63,7 +63,13 @@ LED.set([0, 0, 255]) # 蓝色
 
 ---
 
+## BLE 类
+
+`BLE.state` 返回 `0`（关闭）、`1`（广播中）或 `2`（已连接）。
+
 ## Blink 类
+
+Blink v1 的 `L` 会重载整个 VM。已弃用的 `Blink.req_reload?` 会报告待处理的重载请求。两个插槽和重载控制任务都在运行时，最多还有三个工作任务 VM ID。VM 所有者只停止受管插槽任务；如果由 `Task.create` 创建的任务阻止调度器退出，监督任务会在 2 秒后重启。
 
 ### req_reload? 方法
 
@@ -153,7 +159,7 @@ Blink.factory_reset!
 
 #### 常量
 
-- `BLINK_MAX_BYTECODE_SIZE`: 可传输字节码的最大大小限制（15KB）。
+- 每个插槽的传输上限为 15 KiB。
 
 ---
 

@@ -13,24 +13,30 @@
 - プログラムの書き換えとデバッグコンソールは完全にワイヤレスです。（BluetoothLE）
 - 書き換え時間は 0.1 秒未満で、マイクロプロセッサの再起動を必要としません。（これを「Blink」と呼んでいます）
 
-## OpenBlink の入手方法
+## ビルドと書き込み
 
-リポジトリをクローンしてサブモジュールを初期化するには、次のコマンドを実行します：
+ESP-IDF 5.5 以降を `idf.py` または ESP-IDF の VS Code 拡張から使います。CI は ESP-IDF 5.5.7 を使用します。両機種のクリーンビルドを確認していないため、PlatformIO の設定は削除しました。
 
-```console
-$ git clone https://github.com/OpenBlink/openblink-demo-m5.git
-$ pio run
-$ pio run -e m5stack-stamps3 -t erase -t upload
+`src/idf_component.yml` の開発用 Git オーバーライドには Component Manager **3.1.3** を使います。ESP-IDF 5.5 用には専用の SDK を用意してください。標準では 2.x に固定されるため、有効化した SDK の `$IDF_PATH/tools/requirements/requirements.core.txt` で `idf-component-manager~=2.2` を `idf-component-manager==3.1.3` に置き換えてから実行します。
+
+```sh
+export IDF_PYTHON_CHECK_CONSTRAINTS=no
+python -m pip install idf-component-manager==3.1.3
 ```
 
-> **注意:** platformio.ini には`m5stack-stamps3`と`m5stack-atom`の両方の環境が設定されており、デバイス操作に使用できます。上記の例では`m5stack-stamps3`を使用していますが、コマンド内の「`m5stack-stamps3`」を「`m5stack-atom`」に置き換えることで`m5stack-atom`を使用できます。
+[mruby 4.1.1 のリリースアーカイブ](https://github.com/mruby/mruby/releases/download/4.1.1/mruby-4.1.1.tar.gz)を `rake` でビルドし、`bin` を `PATH` に追加します。`mrbc --version` が `RITE0400` を表示することを確認してください。組み込み Ruby バイトコードはビルド時に生成します。
 
-## 検証済みハードウェア
+```sh
+git clone https://github.com/OpenBlink/openblink-demo-m5.git
+cd openblink-demo-m5
+idf.py set-target esp32s3  # M5 StampS3。M5 ATOM は esp32
+idf.py build
+idf.py -p PORT flash monitor
+```
 
-以下のハードウェアプラットフォームは OpenBlink でテスト済みです：
+更新やロールバック時にフラッシュ全体を消去しないでください。新しい保存先は NVS の `openblink/slot1_v4` と `openblink/slot2_v4` です。旧キー `openblink/slot2` は読み取り専用で、新しいスロット 2 と初期化マーカーがない場合のみ参照します。RITE0300、破損、読み取りエラー時は保存データを残したまま工場プログラムを実行します。`Blink.factory_reset!` は新キーのみ消去し、旧キーへのフォールバックを無効化して再起動します。`R` は再起動のみです。NVS 区画は変更していません。15 KiB は転送上限であり、最大サイズの2件を保存できるとは限りません。
 
-- M5 StampS3 (Espressif ESP32-S3FN8)
-- M5 ATOM (Espressif ESP32)
+信頼できる **RITE0400** バイトコードのみ使用してください。開発用依存は [CVE-2026-86547 の修正](https://www.cve.org/CVERecord?id=CVE-2026-86547)前です。信頼できないバイトコードや接続相手には使用しないでください。Registry 公開は保留中です。
 
 ## ドキュメント
 
