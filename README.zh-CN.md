@@ -34,7 +34,7 @@ idf.py build
 idf.py -p PORT flash monitor
 ```
 
-升级或回滚时请勿擦除整片闪存。新下载保存到 NVS 键 `openblink/slot1_v4` 和 `openblink/slot2_v4`。旧键 `openblink/slot2` 只读，仅在新插槽 2 和恢复出厂标记均不存在时读取。遇到 RITE0300、损坏数据或读取错误时，使用出厂程序且保留原数据。`Blink.factory_reset!` 仅清除新键，禁用对旧键的回退，然后重启。`R` 仅重启。NVS 分区不变；15 KiB 是单次传输上限，不代表 NVS 能同时保存两份最大尺寸程序。
+插槽 1 始终运行固件内置程序。升级或回滚时请勿擦除整片闪存。下载仅写入插槽 2，保存到 `openblink/slot2_v4`。旧键 `openblink/slot2` 只读，仅在新键和恢复出厂标记均不存在时读取。遇到 RITE0300、损坏数据或读取错误时，使用出厂程序且保留原数据。`Blink.factory_reset!` 清除新键，禁用对旧键的回退，然后重启。`R` 仅重启。NVS 分区不变；剩余空间可能小于 15 KiB 的传输上限。
 
 请仅使用可信的 **RITE0400** 字节码。开发依赖早于 [CVE-2026-86547 修复](https://www.cve.org/CVERecord?id=CVE-2026-86547)，不要让此固件接收不可信的字节码或连接。Registry 发布仍暂缓。
 

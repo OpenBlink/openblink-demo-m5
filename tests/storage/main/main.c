@@ -100,13 +100,20 @@ void app_main(void) {
   memcpy(d + 6, program, sizeof(program) - 1);
   const uint16_t crc = openblink_crc16(program, sizeof(program) - 1);
   uint8_t p[] = {1, 'P', sizeof(program) - 1, 0, crc & 0xff, crc >> 8, 1, 0};
-  for (uint8_t slot = 1; slot <= 2; ++slot) {
-    p[6] = slot;
-    assert(openblink_receive(gen, d, sizeof(d), &frame) == OPENBLINK_OK);
-    assert(openblink_receive(gen, p, sizeof(p), &frame) == OPENBLINK_OK);
-    assert(strcmp(response, slot == 1 ? "OK slot:1" : "OK slot:2") == 0);
-    check_load(slot, OPENBLINK_OK, OPENBLINK_OK, program);
-  }
+  assert(openblink_receive(gen, d, sizeof(d), &frame) == OPENBLINK_OK);
+  assert(openblink_receive(gen, p, sizeof(p), &frame) == OPENBLINK_READ_ONLY);
+  assert(strcmp(response, "ERROR: Blink program error") == 0);
+  check_load(1, OPENBLINK_FACTORY_DEFAULT, OPENBLINK_NOT_FOUND, factory);
+  assert(storage_delete(NULL, STORAGE_SLOT1) == OPENBLINK_READ_ONLY);
+  ESP_ERROR_CHECK(nvs_open("openblink", NVS_READONLY, &handle));
+  assert(nvs_get_blob(handle, "slot1_v4", NULL, &length) == ESP_ERR_NVS_NOT_FOUND);
+  nvs_close(handle);
+
+  p[6] = 2;
+  assert(openblink_receive(gen, d, sizeof(d), &frame) == OPENBLINK_OK);
+  assert(openblink_receive(gen, p, sizeof(p), &frame) == OPENBLINK_OK);
+  assert(strcmp(response, "OK slot:2") == 0);
+  check_load(2, OPENBLINK_OK, OPENBLINK_OK, program);
 
   assert(storage_factory_reset() == OPENBLINK_OK);
   ESP_ERROR_CHECK(nvs_flash_deinit());

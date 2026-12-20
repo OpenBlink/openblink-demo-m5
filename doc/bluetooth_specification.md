@@ -95,7 +95,7 @@ Client                                      OpenBlink Device
 
 ### Program responses
 
-On a successful `P`, the device sends `OK slot:1` or `OK slot:2` to Program subscribers. A failed `P` sends an `ERROR: ...` response when possible. `L` reloads the VM; `R` reboots without erasing storage. Disconnecting discards any incomplete transfer.
+Slot 1 is firmware-supplied and read-only. On a successful `P` to slot 2, the device sends `OK slot:2` to Program subscribers. A failed `P`, including a write to slot 1, sends an `ERROR: ...` response when possible. `L` reloads the VM; `R` reboots without erasing storage. Disconnecting discards any incomplete transfer.
 
 ## Implementation Notes
 

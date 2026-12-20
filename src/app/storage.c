@@ -8,11 +8,7 @@ static const char legacy_slot2[] = "slot2";
 static const char reset_key[] = "reset_v4";
 
 static const char *slot_key(uint32_t id) {
-  switch (id) {
-    case STORAGE_SLOT1: return "slot1_v4";
-    case STORAGE_SLOT2: return "slot2_v4";
-    default: return NULL;
-  }
+  return id == STORAGE_SLOT2 ? "slot2_v4" : NULL;
 }
 
 static enum openblink_status status(esp_err_t err) {
@@ -27,7 +23,7 @@ static enum openblink_status status(esp_err_t err) {
 static enum openblink_status read_blob(uint32_t id, uint8_t *data, size_t *size) {
   const char *key = slot_key(id);
   if (!key) {
-    return OPENBLINK_INVALID_ARGUMENT;
+    return id == STORAGE_SLOT1 ? OPENBLINK_NOT_FOUND : OPENBLINK_INVALID_ARGUMENT;
   }
   nvs_handle_t handle;
   esp_err_t err = nvs_open(namespace, NVS_READONLY, &handle);
@@ -35,7 +31,7 @@ static enum openblink_status read_blob(uint32_t id, uint8_t *data, size_t *size)
     return status(err);
   }
   err = nvs_get_blob(handle, key, data, size);
-  if (err == ESP_ERR_NVS_NOT_FOUND && id == STORAGE_SLOT2) {
+  if (err == ESP_ERR_NVS_NOT_FOUND) {
     uint8_t reset;
     err = nvs_get_u8(handle, reset_key, &reset);
     if (err == ESP_ERR_NVS_NOT_FOUND) {
@@ -113,11 +109,10 @@ enum openblink_status storage_factory_reset(void) {
   }
   err = nvs_set_u8(handle, reset_key, 1);
   if (err == ESP_OK) {
-    const esp_err_t slot1 = erase_slot(handle, STORAGE_SLOT1);
     const esp_err_t slot2 = erase_slot(handle, STORAGE_SLOT2);
     err = nvs_commit(handle);
     if (err == ESP_OK) {
-      err = slot1 == ESP_OK ? slot2 : slot1;
+      err = slot2;
     }
   }
   nvs_close(handle);

@@ -34,7 +34,7 @@ idf.py build
 idf.py -p PORT flash monitor
 ```
 
-Do not erase flash when upgrading or rolling back. New downloads go to NVS keys `openblink/slot1_v4` and `openblink/slot2_v4`. The old `openblink/slot2` is read-only and is only consulted if the new slot 2 is absent and no factory reset was recorded. RITE0300, corrupt data, and read errors fall back to factory programs without erasing stored data. `Blink.factory_reset!` clears only the new slots, disables legacy fallback, and reboots. `R` only reboots. The legacy NVS partition is unchanged; 15 KiB is the per-transfer limit, not a guarantee that two maximum-size downloads fit in NVS.
+Slot 1 always runs the firmware-supplied program. Do not erase flash when upgrading or rolling back. Downloads target slot 2 and go to `openblink/slot2_v4`. The old `openblink/slot2` is read-only and is only consulted if the new key is absent and no factory reset was recorded. RITE0300, corrupt data, and read errors fall back to factory programs without erasing stored data. `Blink.factory_reset!` clears the new key, disables legacy fallback, and reboots. `R` only reboots. The NVS partition is unchanged; available space may be less than the 15 KiB transfer limit.
 
 Use trusted **RITE0400** bytecode only. These development pins precede the upstream [CVE-2026-86547 fix](https://www.cve.org/CVERecord?id=CVE-2026-86547); do not use this firmware with untrusted bytecode or peers. The Registry release is on hold.
 
