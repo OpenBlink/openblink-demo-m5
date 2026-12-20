@@ -9,9 +9,9 @@ overrides:
       with:
         openblink/openblink:
           git: https://github.com/OpenBlink/openblink.git
-          version: e11d8623998e03090014e92df5aebed5f2ff8486
+          version: 601229feeeca376f7bafdd4b0525f596605dafca
   - openblink/mrubyc-esp32:
       with:
         openblink/mrubyc-esp32:
           git: https://github.com/OpenBlink/mrubyc-esp32.git
-          version: 192490e1730ab5cbf7373e28bf7df55386404c07
+          version: 6ad28bfb92a58b60763d49180f4ad658ffcdb4aa
