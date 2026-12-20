@@ -47,7 +47,7 @@ jobs:
                 idf.py -C tests/storage -B /tmp/storage -DIDF_TARGET=esp32 \
                   -DSDKCONFIG=/tmp/storage/sdkconfig -DPROJECT_VER=0 build
                 rc=0
-                timeout 30s idf.py -C tests/storage -B /tmp/storage qemu > /tmp/qemu.log 2>&1 || rc=$?
+                timeout 125s idf.py -C tests/storage -B /tmp/storage qemu > /tmp/qemu.log 2>&1 || rc=$?
                 tail -60 /tmp/qemu.log
                 if [ "$rc" != 0 ] && [ "$rc" != 124 ]; then exit "$rc"; fi
                 grep -F "NVS migration, Blink v1 golden frames, and UTF-8 console passed" /tmp/qemu.log

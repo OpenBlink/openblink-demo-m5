@@ -13,6 +13,9 @@ static const uint8_t legacy[] = "RITE0300\0\0\0\x14" "legacy!!";
 static const uint8_t previous[] = "RITE0400\0\0\0\x14" "previous";
 static const uint8_t factory[] = "RITE0400\0\0\0\x14" "factory!";
 static const uint8_t program[] = "RITE0400\0\0\0\x14" "download";
+static uint8_t staging[15 * 1024];
+static const uint8_t large_legacy[15 * 1024] = "RITE0300\0\0\x3c\0";
+static const uint8_t large_program[6 * 1024] = "RITE0400\0\0\x18\0";
 
 static char response[40];
 
@@ -51,7 +54,6 @@ static void check_load(uint8_t slot, enum openblink_status expected,
 void app_main(void) {
   ESP_ERROR_CHECK(nvs_flash_init());
   put_legacy(legacy, sizeof(legacy) - 1);
-  uint8_t staging[64];
   const struct openblink_port_ops ops = {
       .storage_read = storage_read, .storage_write = storage_write,
       .storage_length = storage_length, .storage_delete = storage_delete,
@@ -105,9 +107,7 @@ void app_main(void) {
   assert(strcmp(response, "ERROR: Blink program error") == 0);
   check_load(1, OPENBLINK_FACTORY_DEFAULT, OPENBLINK_NOT_FOUND, factory);
   assert(storage_delete(NULL, STORAGE_SLOT1) == OPENBLINK_READ_ONLY);
-  ESP_ERROR_CHECK(nvs_open("openblink", NVS_READONLY, &handle));
-  assert(nvs_get_blob(handle, "slot1_v4", NULL, &length) == ESP_ERR_NVS_NOT_FOUND);
-  nvs_close(handle);
+  check_load(2, OPENBLINK_OK, OPENBLINK_OK, previous);
 
   p[6] = 2;
   assert(openblink_receive(gen, d, sizeof(d), &frame) == OPENBLINK_OK);
@@ -115,15 +115,35 @@ void app_main(void) {
   assert(strcmp(response, "OK slot:2") == 0);
   check_load(2, OPENBLINK_OK, OPENBLINK_OK, program);
 
+  put_legacy(large_legacy, sizeof(large_legacy));
+  assert(openblink_slot_load(2, staging, sizeof(staging), &length, NULL) ==
+         OPENBLINK_FACTORY_DEFAULT);
+  uint8_t chunk[6 + 128] = {1, 'D'};
+  for (size_t offset = 0; offset < sizeof(large_program); offset += sizeof(chunk) - 6) {
+    chunk[2] = offset & 0xff;
+    chunk[3] = offset >> 8;
+    chunk[4] = sizeof(chunk) - 6;
+    memcpy(chunk + 6, large_program + offset, sizeof(chunk) - 6);
+    assert(openblink_receive(gen, chunk, sizeof(chunk), &frame) == OPENBLINK_OK);
+  }
+  const uint16_t large_crc = openblink_crc16(large_program, sizeof(large_program));
+  const uint8_t large_p[] = {1, 'P', sizeof(large_program) & 0xff,
+                            sizeof(large_program) >> 8, large_crc & 0xff, large_crc >> 8, 2, 0};
+  assert(openblink_receive(gen, large_p, sizeof(large_p), &frame) == OPENBLINK_OK);
+  assert(strcmp(response, "OK slot:2") == 0);
+  ESP_ERROR_CHECK(nvs_open("openblink", NVS_READONLY, &handle));
+  length = sizeof(staging);
+  ESP_ERROR_CHECK(nvs_get_blob(handle, "slot2", staging, &length));
+  assert(length == sizeof(large_program) && memcmp(staging, large_program, length) == 0);
+  nvs_close(handle);
+
   assert(storage_factory_reset() == OPENBLINK_OK);
   ESP_ERROR_CHECK(nvs_flash_deinit());
   ESP_ERROR_CHECK(nvs_flash_init());
   check_load(1, OPENBLINK_FACTORY_DEFAULT, OPENBLINK_NOT_FOUND, factory);
   check_load(2, OPENBLINK_FACTORY_DEFAULT, OPENBLINK_NOT_FOUND, factory);
-  length = sizeof(retained);
   ESP_ERROR_CHECK(nvs_open("openblink", NVS_READONLY, &handle));
-  ESP_ERROR_CHECK(nvs_get_blob(handle, "slot2", retained, &length));
-  assert(length == sizeof(previous) - 1 && memcmp(retained, previous, length) == 0);
+  assert(nvs_get_blob(handle, "slot2", NULL, &length) == ESP_ERR_NVS_NOT_FOUND);
   nvs_close(handle);
   openblink_deinit();
 

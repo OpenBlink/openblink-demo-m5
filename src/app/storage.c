@@ -2,13 +2,15 @@
 #include "storage.h"
 
 #include "nvs.h"
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 
 static const char namespace[] = "openblink";
-static const char legacy_slot2[] = "slot2";
-static const char reset_key[] = "reset_v4";
+static const char program_key[] = "slot2";
 
 static const char *slot_key(uint32_t id) {
-  return id == STORAGE_SLOT2 ? "slot2_v4" : NULL;
+  return id == STORAGE_SLOT2 ? program_key : NULL;
 }
 
 static enum openblink_status status(esp_err_t err) {
@@ -31,15 +33,6 @@ static enum openblink_status read_blob(uint32_t id, uint8_t *data, size_t *size)
     return status(err);
   }
   err = nvs_get_blob(handle, key, data, size);
-  if (err == ESP_ERR_NVS_NOT_FOUND) {
-    uint8_t reset;
-    err = nvs_get_u8(handle, reset_key, &reset);
-    if (err == ESP_ERR_NVS_NOT_FOUND) {
-      err = nvs_get_blob(handle, legacy_slot2, data, size);
-    } else if (err == ESP_OK) {
-      err = ESP_ERR_NVS_NOT_FOUND;
-    }
-  }
   nvs_close(handle);
   return status(err);
 }
@@ -57,6 +50,21 @@ enum openblink_status storage_length(void *user, uint32_t id, size_t *length) {
   return read_blob(id, NULL, length);
 }
 
+static bool stored_program_is_rite0300(nvs_handle_t handle, const char *key) {
+  size_t size;
+  if (nvs_get_blob(handle, key, NULL, &size) != ESP_OK || size < 8) {
+    return false;
+  }
+  uint8_t *data = malloc(size);
+  if (!data) {
+    return false;
+  }
+  const bool legacy = nvs_get_blob(handle, key, data, &size) == ESP_OK &&
+                      size >= 8 && memcmp(data, "RITE0300", 8) == 0;
+  free(data);
+  return legacy;
+}
+
 enum openblink_status storage_write(void *user, uint32_t id, const uint8_t *data,
                                    size_t length, size_t *written) {
   const char *key = slot_key(id);
@@ -69,6 +77,13 @@ enum openblink_status storage_write(void *user, uint32_t id, const uint8_t *data
     return status(err);
   }
   err = nvs_set_blob(handle, key, data, length);
+  // NVS allocates the replacement before releasing the old blob.
+  if (err == ESP_ERR_NVS_NOT_ENOUGH_SPACE && stored_program_is_rite0300(handle, key)) {
+    err = nvs_erase_key(handle, key);
+    if (err == ESP_OK) {
+      err = nvs_set_blob(handle, key, data, length);
+    }
+  }
   if (err == ESP_OK) {
     err = nvs_commit(handle);
   }
@@ -102,19 +117,5 @@ enum openblink_status storage_delete(void *user, uint32_t id) {
 }
 
 enum openblink_status storage_factory_reset(void) {
-  nvs_handle_t handle;
-  esp_err_t err = nvs_open(namespace, NVS_READWRITE, &handle);
-  if (err != ESP_OK) {
-    return status(err);
-  }
-  err = nvs_set_u8(handle, reset_key, 1);
-  if (err == ESP_OK) {
-    const esp_err_t slot2 = erase_slot(handle, STORAGE_SLOT2);
-    err = nvs_commit(handle);
-    if (err == ESP_OK) {
-      err = slot2;
-    }
-  }
-  nvs_close(handle);
-  return status(err);
+  return storage_delete(NULL, STORAGE_SLOT2);
 }
