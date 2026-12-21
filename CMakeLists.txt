@@ -1,3 +1,5 @@
 cmake_minimum_required(VERSION 3.22.0)
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/src")
+set(COMPONENTS src)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(openblink-demo-m5)

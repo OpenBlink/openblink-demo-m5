@@ -14,7 +14,7 @@
 #include <M5Unified.h>
 #include <stdbool.h>
 
-#include "../../mrubyc/src/mrubyc.h"
+#include <mrubyc.h>
 #include "../lib/fn.h"
 
 /**

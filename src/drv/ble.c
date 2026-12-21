@@ -23,10 +23,8 @@
  * Implements BLE functionality using the NimBLE stack, including
  * initialization, advertising, and connection management.
  */
-// #include "esp_log.h"
-#include "freertos/FreeRTOSConfig.h"
-#include "nvs_flash.h"
-/* BLE */
+#include "ble.h"
+#include "../app/core.h"
 #include "ble_blink.h"
 #include "console/console.h"
 #include "host/ble_hs.h"
@@ -37,14 +35,16 @@
 /* MAC */
 #include "../lib/crc/crc.h"
 #include "esp_mac.h"
+#include <stdatomic.h>
 
-bool notify_state = false;
-uint16_t conn_handle;
+static atomic_int state;
 static char device_name[16] = "OpenBlink_ESP32";
 static int blehr_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t blehr_addr_type;
 struct ble_hs_cfg;
-uint16_t hrs_hrm_handle;
+int ble_get_state(void) {
+  return atomic_load(&state);
+}
 
 /*
  * Enables advertising with parameters:
@@ -101,10 +101,7 @@ static void blehr_advertise(void) {
   adv_params.disc_mode = BLE_GAP_DISC_MODE_GEN;
   rc = ble_gap_adv_start(blehr_addr_type, NULL, BLE_HS_FOREVER, &adv_params,
                          blehr_gap_event, NULL);
-  if (rc != 0) {
-    //    MODLOG_DFLT(ERROR, "error enabling advertisement; rc=%d\n", rc);
-    return;
-  }
+  atomic_store(&state, rc == 0 ? 1 : 0);
 }
 
 /**
@@ -119,7 +116,7 @@ static void blehr_advertise(void) {
  */
 static int blehr_gap_event(struct ble_gap_event *event, void *arg) {
   switch (event->type) {
-    case BLE_GAP_EVENT_LINK_ESTAB:
+    case BLE_GAP_EVENT_LINK_ESTAB: {
       /* A new connection was established or a connection attempt failed */
       //      MODLOG_DFLT(INFO, "connection %s; status=%d\n",
       //                  event->link_estab.status == 0 ? "established" :
@@ -128,8 +125,11 @@ static int blehr_gap_event(struct ble_gap_event *event, void *arg) {
       if (event->link_estab.status != 0) {
         /* Connection failed; resume advertising */
         blehr_advertise();
+        break;
       }
-      conn_handle = event->link_estab.conn_handle;
+      const uint16_t conn_handle = event->link_estab.conn_handle;
+      ble_blink_link(conn_handle);
+      atomic_store(&state, 2);
 
       /* Initiate MTU exchange after connection established */
       ble_gattc_exchange_mtu(conn_handle, NULL, NULL);
@@ -145,12 +145,14 @@ static int blehr_gap_event(struct ble_gap_event *event, void *arg) {
       };
       ble_gap_update_params(conn_handle, &params);
       break;
+    }
 
     case BLE_GAP_EVENT_DISCONNECT:
       //      MODLOG_DFLT(INFO, "disconnect; reason=%d\n",
       //      event->disconnect.reason);
 
-      /* Connection terminated; resume advertising */
+      ble_blink_link(BLE_HS_CONN_HANDLE_NONE);
+      app_disconnect();
       blehr_advertise();
       break;
 
@@ -164,11 +166,8 @@ static int blehr_gap_event(struct ble_gap_event *event, void *arg) {
       //                  "subscribe event; cur_notify=%d\n value handle; "
       //                  "val_handle=%d\n",
       //                  event->subscribe.cur_notify, hrs_hrm_handle);
-      if (event->subscribe.attr_handle == hrs_hrm_handle) {
-        notify_state = event->subscribe.cur_notify;
-      } else if (event->subscribe.attr_handle != hrs_hrm_handle) {
-        notify_state = event->subscribe.cur_notify;
-      }
+      ble_blink_subscribe(event->subscribe.conn_handle, event->subscribe.attr_handle,
+                          event->subscribe.cur_notify);
       //      ESP_LOGI("BLE_GAP_SUBSCRIBE_EVENT", "conn_handle from
       //      subscribe=%d",
       //               conn_handle);
@@ -215,7 +214,9 @@ static void blehr_on_sync(void) {
  * @param reason Reason for the reset
  */
 static void blehr_on_reset(int reason) {
-  //  MODLOG_DFLT(ERROR, "Resetting state; reason=%d\n", reason);
+  ble_blink_link(BLE_HS_CONN_HANDLE_NONE);
+  atomic_store(&state, 0);
+  app_disconnect();
 }
 
 /**
@@ -249,16 +250,7 @@ void ble_init(void) {
              crc16_reflect(0x9eb2U, 0xFFFFU, mac_base, sizeof(mac_base)));
   }
 
-  /* Initialize NVS — it is used to store PHY calibration data */
-  esp_err_t ret = nvs_flash_init();
-  if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
-      ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    ESP_ERROR_CHECK(nvs_flash_erase());
-    ret = nvs_flash_init();
-  }
-  ESP_ERROR_CHECK(ret);
-
-  ret = nimble_port_init();
+  esp_err_t ret = nimble_port_init();
   if (ret != ESP_OK) {
     //    MODLOG_DFLT(ERROR, "Failed to init nimble %d \n", ret);
     return;

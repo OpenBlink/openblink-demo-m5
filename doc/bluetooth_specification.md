@@ -15,9 +15,9 @@ This document describes the Bluetooth Low Energy (BLE) communication specificati
 
 | Characteristic | UUID                                   | Properties                    | Description                              |
 | -------------- | -------------------------------------- | ----------------------------- | ---------------------------------------- |
-| Program        | `ad9fdd56-1135-4a84-923c-ce5a244385e7` | Write, Write Without Response | Used for bytecode transfer and execution |
+| Program        | `ad9fdd56-1135-4a84-923c-ce5a244385e7` | Write, Write Without Response, Notify | Transfers bytecode and reports Program results |
 | Console        | `a015b3de-185a-4252-aa04-7a87d38ce148` | Notify                        | Used for debug output and notifications  |
-| Status         | `ca141151-3113-448b-b21a-6a6203d253ff` | Read                          | Provides device status information       |
+| Status         | `ca141151-3113-448b-b21a-6a6203d253ff` | Read                          | Returns the negotiated ATT MTU (uint16, little-endian)       |
 
 ## Protocol
 
@@ -31,7 +31,7 @@ This document describes the Bluetooth Low Energy (BLE) communication specificati
 | Command | Code | Description                       |
 | ------- | ---- | --------------------------------- |
 | Data    | 'D'  | Transfers a chunk of bytecode     |
-| Program | 'P'  | Executes the transferred bytecode |
+| Program | 'P'  | Validates and stores transferred bytecode |
 | Reset   | 'R'  | Resets the device                 |
 | Reload  | 'L'  | Reloads the bytecode              |
 
@@ -93,25 +93,15 @@ Client                                      OpenBlink Device
   |                                               |
 ```
 
-### BLE Events
+### Program responses
 
-| Event                  | Description                    |
-| ---------------------- | ------------------------------ |
-| BLE_EVENT_INITIALIZED  | BLE stack has been initialized |
-| BLE_EVENT_CONNECTED    | BLE connection established     |
-| BLE_EVENT_DISCONNECTED | BLE connection terminated      |
-| BLE_EVENT_RECEIVED     | Data received over BLE         |
-| BLE_EVENT_SENT         | Data sent over BLE             |
-| BLE_EVENT_BLINK        | Blink bytecode received        |
-| BLE_EVENT_STATUS       | Status information requested   |
-| BLE_EVENT_REBOOT       | Reboot request received        |
-| BLE_EVENT_RELOAD       | Reload request received        |
+Slot 1 is firmware-supplied and read-only. On a successful `P` to slot 2, the device sends `OK slot:2` to Program subscribers. A failed `P`, including a write to slot 1, sends an `ERROR: ...` response when possible. `L` reloads the VM; `R` reboots without erasing storage. Disconnecting discards any incomplete transfer.
 
 ## Implementation Notes
 
 ### Maximum Bytecode Size
 
-The maximum bytecode size is defined by `BLINK_MAX_BYTECODE_SIZE` in the implementation, which is set to 15KB (15 * 1024 bytes).
+Each slot accepts at most 15 KiB (15 × 1024 bytes) of RITE0400 bytecode.
 
 ### CRC Calculation
 

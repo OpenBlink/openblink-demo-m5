@@ -63,7 +63,13 @@ LED.set([0, 0, 255]) # Blue
 
 ---
 
+## BLE Class
+
+`BLE.state` returns `0` (off), `1` (advertising), or `2` (connected).
+
 ## Blink Class
+
+A Blink v1 `L` request reloads the full VM. The deprecated `Blink.req_reload?` reports a pending reload. No more than three worker VM IDs remain when both slots and the reload controller are active. The VM owner stops only the managed slot tasks; if a task started by `Task.create` prevents the scheduler from returning, the supervisor reboots after 2 seconds.
 
 ### req_reload? Method
 
@@ -153,7 +159,7 @@ Blink.factory_reset!
 
 #### Constants
 
-- `BLINK_MAX_BYTECODE_SIZE`: Maximum size limit (15KB) for transferable bytecode.
+- The transfer limit for each slot is 15 KiB.
 
 ---
 

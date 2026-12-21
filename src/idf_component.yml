@@ -1,0 +1,17 @@
+dependencies:
+  idf: ">=5.5"
+  openblink/openblink: "==0.4.0"
+  openblink/mrubyc-esp32: "^4.0.0"
+  m5stack/m5unified: "==0.3.0"
+  m5stack/m5gfx: "==0.3.1"
+overrides:
+  - openblink/openblink:
+      with:
+        openblink/openblink:
+          git: https://github.com/OpenBlink/openblink.git
+          version: 9985be0d7848a89355862a4304f35034e3589fcf
+  - openblink/mrubyc-esp32:
+      with:
+        openblink/mrubyc-esp32:
+          git: https://github.com/OpenBlink/mrubyc-esp32.git
+          version: dfc934e61ff8424ada1205a297c8a803d205b79c

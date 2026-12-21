@@ -7,7 +7,7 @@
  * @brief Application initialization implementation
  *
  * Implements the initialization of application components including
- * M5Stack hardware, LED driver, and BLE functionality.
+ * M5Stack hardware and LED driver.
  */
 #include "init.h"
 
@@ -15,14 +15,13 @@
 
 #include "../lib/fn.h"
 extern "C" {
-#include "../drv/ble.h"
 #include "../drv/led.h"
 }
 
 /**
  * @brief Initializes the application components
  *
- * Initializes the M5Stack hardware, LED driver, and BLE functionality.
+ * Initializes the M5Stack hardware and LED driver.
  *
  * @return kSuccess always
  */
@@ -46,6 +45,5 @@ fn_t app_init(void) {
   if (size > 0) {
     drv_led_init(rgb_led_pin, size);
   }
-  ble_init();
   return kSuccess;
 }

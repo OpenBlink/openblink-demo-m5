@@ -13,24 +13,30 @@
 - Program rewriting and debugging console are completely wireless. (BluetoothLE)
 - Rewriting time is less than 0.1 second and does not involve a microprocessor restart. (We call it "Blink".)
 
-## How to Get OpenBlink
+## Build and flash
 
-To clone the repository and initialize the submodules, run the following commands:
+Use ESP-IDF 5.5 or newer through `idf.py` or the ESP-IDF VS Code extension. CI uses ESP-IDF 5.5.7. PlatformIO was removed; clean builds for both boards were not verified with it.
 
-```console
-$ git clone https://github.com/OpenBlink/openblink-demo-m5.git
-$ pio run
-$ pio run -e m5stack-stamps3 -t erase -t upload
+Use Component Manager **3.1.3** for the development Git overrides in `src/idf_component.yml`. If using ESP-IDF 5.5, use a separate SDK installation: its requirements pin Component Manager 2.x. In the activated ESP-IDF environment, replace `idf-component-manager~=2.2` with `idf-component-manager==3.1.3` in `$IDF_PATH/tools/requirements/requirements.core.txt`, then run:
+
+```sh
+export IDF_PYTHON_CHECK_CONSTRAINTS=no
+python -m pip install idf-component-manager==3.1.3
 ```
 
-> **Note:** Both `m5stack-stamps3` and `m5stack-atom` environments are configured in platformio.ini and can be used for device operations. The examples above use `m5stack-stamps3`, but you can use `m5stack-atom` by replacing `m5stack-stamps3` with `m5stack-atom` in the commands.
+Build host `mrbc` from the [mruby 4.1.1 release archive](https://github.com/mruby/mruby/releases/download/4.1.1/mruby-4.1.1.tar.gz) with `rake`. Add its `bin` directory to `PATH` and check that `mrbc --version` reports `RITE0400`. The build generates all embedded Ruby bytecode.
 
-## Verified Hardware
+```sh
+git clone https://github.com/OpenBlink/openblink-demo-m5.git
+cd openblink-demo-m5
+idf.py set-target esp32s3  # M5 StampS3; use esp32 for M5 ATOM
+idf.py build
+idf.py -p PORT flash monitor
+```
 
-The following hardware platforms have been tested with OpenBlink:
+Slot 1 always runs the firmware-supplied program. Downloads to slot 2 replace the program in the original NVS key `openblink/slot2`. RITE0300, corrupt data, and read errors fall back to the factory program. If NVS cannot allocate a replacement alongside a RITE0300 program, a validated upload may erase that old program before retrying. `Blink.factory_reset!` erases the slot 2 key and reboots. `R` only reboots. The NVS partition is unchanged; available space may be less than the 15 KiB transfer limit.
 
-- M5 StampS3 (Espressif ESP32-S3FN8)
-- M5 ATOM (Espressif ESP32)
+Use trusted **RITE0400** bytecode only. These development pins precede the upstream [CVE-2026-86547 fix](https://www.cve.org/CVERecord?id=CVE-2026-86547); do not use this firmware with untrusted bytecode or peers. The Registry release is on hold.
 
 ## Documentation
 
